@@ -209,18 +209,41 @@ Every loaf reflects a mastery that stays rooted in tradition while looking towar
 		
 		<!-- Menu Section -->
 		<div id="menu-section" class="menu-section container-fluid no-padding">
-			<div class="section-padding"></div>
 			<div class="container">
-				<div class="section-header">
-				<h3>Our Menu</h3>
-				<h5>Freshly Baked Every Day</h5>
-				<img src="images/section-seprator.png" alt="section-seprator" width="169" height="15">
-				<p>From long-fermented sourdough loaves to buttery pastries and seasonal cakes, our menu celebrates the art of simple ingredients transformed with time and care. Each item is baked fresh daily, crafted by hand, and meant to be shared around your table.</p>
-			</div>
-			<!-- Section Header /-  -->
-			</div><!-- Container /- -->
+				<div class="menu-section-title">
+					<span>Our Menu</span>
+					<h2>Freshly Baked <strong>Every Day</strong></h2>
+					<p>From long-fermented sourdough loaves to buttery pastries and seasonal cakes, our menu celebrates simple ingredients transformed with time and care.</p>
+				</div>
 
-			<div id="menu-items-row" class="row"></div>
+				<ul class="menu-category-tabs nav nav-tabs" role="tablist">
+					<li class="active" role="presentation"><a href="#menu-breads" aria-controls="menu-breads" role="tab" data-toggle="tab">Breads</a></li>
+					<li role="presentation"><a href="#menu-pastries" aria-controls="menu-pastries" role="tab" data-toggle="tab">Pastries</a></li>
+					<li role="presentation"><a href="#menu-cakes" aria-controls="menu-cakes" role="tab" data-toggle="tab">Cakes</a></li>
+					<li role="presentation"><a href="#menu-savoury" aria-controls="menu-savoury" role="tab" data-toggle="tab">Savoury</a></li>
+				</ul>
+
+				<div class="tab-content menu-tab-content">
+					<div role="tabpanel" class="tab-pane active" id="menu-breads">
+						<div class="menu-tab-header"><span>Menu</span><h3>Breads</h3></div>
+						<div class="menu-items-grid" data-menu-category="breads"></div>
+					</div>
+					<div role="tabpanel" class="tab-pane" id="menu-pastries">
+						<div class="menu-tab-header"><span>Menu</span><h3>Pastries</h3></div>
+						<div class="menu-items-grid" data-menu-category="pastries"></div>
+					</div>
+					<div role="tabpanel" class="tab-pane" id="menu-cakes">
+						<div class="menu-tab-header"><span>Menu</span><h3>Cakes</h3></div>
+						<div class="menu-items-grid" data-menu-category="cakes"></div>
+					</div>
+					<div role="tabpanel" class="tab-pane" id="menu-savoury">
+						<div class="menu-tab-header"><span>Menu</span><h3>Savoury</h3></div>
+						<div class="menu-items-grid" data-menu-category="savoury"></div>
+					</div>
+				</div>
+
+				<div id="menu-items-row" class="row"></div>
+			</div><!-- Container /- -->
 			
 			<!-- <div class="col-md-6 col-sm-6 col-xs-6">
 				<div class="menu-box">
@@ -452,6 +475,7 @@ Every loaf reflects a mastery that stays rooted in tradition while looking towar
 document.addEventListener('DOMContentLoaded', function () {
   // Use TSV to avoid comma issues in descriptions
   const TSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSMOs0XKq6d6s7iPnvrShl-A53yK024-yqM0reiRz8zdQtvK-EqjearA_hhJulHx7MSf9fqvfWSAlTo/pub?output=tsv';
+  const FALLBACK_IMAGE = 'images/item.png';
 
   // Convert whatever is in image_url (ID, full URL, or id=...) to a hotlinkable Drive URL
   function toDriveImageUrl(val, { useThumb=false, width=1200 } = {}) {
@@ -495,8 +519,45 @@ document.addEventListener('DOMContentLoaded', function () {
       });
 
       const menuRow = document.getElementById('menu-items-row');
-      if (!menuRow) return;
-      menuRow.innerHTML = '';
+      const categoryGrids = document.querySelectorAll('[data-menu-category]');
+      if (!categoryGrids.length && !menuRow) return;
+      if (menuRow) menuRow.innerHTML = '';
+      categoryGrids.forEach(grid => grid.innerHTML = '');
+
+      function formatPrice(price) {
+        const cleanPrice = String(price || '').trim();
+        if (!cleanPrice) return '';
+        return cleanPrice
+          .split(/(?:\s*\|\s*|\s*;\s*)/)
+          .filter(Boolean)
+          .map(line => {
+            const normalized = line.trim();
+            return normalized.indexOf('$') === -1 && /[0-9]/.test(normalized)
+              ? '$' + normalized.replace(/[^0-9.,]/g, '')
+              : normalized;
+          })
+          .join('<br>');
+      }
+
+      function escapeHtml(value) {
+        return String(value || '').replace(/[&<>"']/g, character => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[character]);
+      }
+
+      function getCategory(item) {
+        const rawCategory = (item.category || item.type || '').toLowerCase();
+        const haystack = `${rawCategory} ${item.name || ''} ${item.description || ''}`.toLowerCase();
+
+        if (/cake|tart|baklava|dessert|sweet/.test(haystack)) return 'cakes';
+        if (/croissant|pastry|cookie|muffin|danish|bun|roll/.test(haystack)) return 'pastries';
+        if (/burek|börek|savou?ry|sandwich|spinach|cheese|meat|potato|pie/.test(haystack)) return 'savoury';
+        return 'breads';
+      }
 
       data.forEach(item => {
         // Expect your sheet headers: name | price | description | image_url
@@ -505,19 +566,52 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Prefer image_url column; fall back to image if you still have that name
         const rawImg = item.image_url || item.image || '';
-        const imgSrc = toDriveImageUrl(rawImg, { useThumb: true, width: 1200 });
+        const imgSrc = toDriveImageUrl(rawImg, { useThumb: true, width: 1200 }) || FALLBACK_IMAGE;
+        const category = getCategory(item);
+        const grid = document.querySelector(`[data-menu-category="${category}"]`);
+        const description = item.description || '';
+        const note = item.note || item.short_note || '';
+        const safeName = escapeHtml(name);
+        const safeDescription = escapeHtml(description);
+        const safeNote = escapeHtml(note);
+        const safePrice = formatPrice(escapeHtml(item.price || ''));
 
-        const col = document.createElement('div');
-        col.className = 'col-md-6 col-sm-6 col-xs-6';
-        col.innerHTML = `
+        const itemEl = document.createElement('article');
+        itemEl.className = 'menu-box';
+        itemEl.innerHTML = `
+            <a class="menu-image-link" href="https://www.doordash.com/en-CA/store/maya-artisan-bakery---565-bryne-dr-unit-b2-barrie-37217804/?srsltid=AfmBOorKqGQAnBw1snZG0nJDhpApf8Mu50SyIzLFhN7b8oCH_5zwbJXs" title="Order ${safeName}"><img src="${imgSrc}" alt="${safeName}" onerror="this.onerror=null; this.src='${FALLBACK_IMAGE}';" /></a>
+            <h3>${safeName}</h3>
+            ${description ? `<p class="menu-ingredients">${safeDescription}</p>` : ''}
+            ${note ? `<p class="menu-note">${safeNote}</p>` : ''}
+            ${safePrice ? `<p class="menu-price">${safePrice}</p>` : ''}
+        `;
+
+        if (grid) {
+          grid.appendChild(itemEl);
+          return;
+        }
+
+        if (menuRow) {
+          const col = document.createElement('div');
+          col.className = 'col-md-4 col-sm-6 col-xs-12';
+          col.innerHTML = `
           <div class="menu-box">
-            ${imgSrc ? `<img src="${imgSrc}" alt="${name}" onerror="console.warn('Image failed:', this.src)" />` : ''}
-            <h3>${name} <span>$${(item.price || '').replace(/[^0-9.,]/g,'')}</span></h3>
-            <p>${item.description || ''}</p>
-            <a href="https://www.doordash.com/en-CA/store/maya-artisan-bakery---565-bryne-dr-unit-b2-barrie-37217804/?srsltid=AfmBOorKqGQAnBw1snZG0nJDhpApf8Mu50SyIzLFhN7b8oCH_5zwbJXs" title="Order Now">Order Now</a>
+            <img src="${imgSrc}" alt="${safeName}" onerror="this.onerror=null; this.src='${FALLBACK_IMAGE}';" />
+            <h3>${safeName}</h3>
+            ${description ? `<p class="menu-ingredients">${safeDescription}</p>` : ''}
+            ${safePrice ? `<p class="menu-price">${safePrice}</p>` : ''}
           </div>
         `;
-        menuRow.appendChild(col);
+          menuRow.appendChild(col);
+        }
+      });
+
+      categoryGrids.forEach(grid => {
+        if (grid.children.length) return;
+        const empty = document.createElement('p');
+        empty.className = 'menu-empty';
+        empty.textContent = 'Items coming soon.';
+        grid.appendChild(empty);
       });
     })
     .catch(err => console.error('Fetch/parse error:', err));
